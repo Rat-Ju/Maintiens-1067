@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portail d'Authentification Sécurisé</title>
+    <!-- Chargement de Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Configuration du fond et de la police */
+        body {
+            font-family: 'Inter', sans-serif;
+            /* Thème professionnel : dégradé subtil de gris foncé */
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 1rem;
+        }
+
+        /* Style pour le conteneur principal */
+        .card-container {
+            transition: all 0.3s ease;
+        }
+        
+        /* Animation subtile du bouton lors du maintien */
+        #loginButton {
+            /* Couleur primaire d'entreprise : bleu foncé */
+            background-color: #3b82f6; 
+            transition: background-color 0.1s, transform 0.05s, box-shadow 0.3s;
+            user-select: none;
+            position: relative;
+            overflow: hidden;
+            z-index: 10;
+        }
+
+        /* Indicateur visuel de maintien (légère compression) */
+        #loginButton:active {
+            transform: scale(0.98);
+        }
+
+        /* Barre de progression/couleur lors du maintien */
+        .holding {
+            background-color: #fca5a5; /* Rouge clair quand on maintient */
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1), 0 10px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        /* Style pour les messages temporaires */
+        .feedback-message {
+            opacity: 0;
+            transition: opacity 0.5s ease-out, transform 0.5s ease-out;
+            transform: translateY(10px);
+            min-height: 1.5rem; 
+        }
+
+        .feedback-message.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .input-field {
+            background-color: #1f2937;
+            border: 1px solid #374151;
+            color: #f3f4f6;
+            transition: border-color 0.3s;
+        }
+
+        .input-field:focus {
+            border-color: #3b82f6; /* Bleu professionnel */
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.5);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="appCard" class="card-container w-full max-w-md bg-gray-800 p-8 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.8)] space-y-6 border border-gray-700">
+        <h1 class="text-3xl font-bold text-white text-center tracking-tight border-b border-gray-700 pb-3">
+            Portail d'Authentification Sécurisé
+        </h1>
+        <p class="text-center text-sm text-gray-400">
+            Entrez vos informations d'identification et maintenez le bouton pour valider le protocole d'accès. La durée requise est de <strong class="font-mono text-blue-400">1067 ms</strong>.
+        </p>
+
+        <!-- Formulaire de Connexion -->
+        <form id="loginForm" class="space-y-4">
+            <div>
+                <label for="username" class="block text-sm font-medium text-gray-300">Nom d'utilisateur</label>
+                <input type="text" id="username" name="username" required
+                       class="input-field mt-1 block w-full px-4 py-2 rounded-xl focus:outline-none">
+            </div>
+            <div>
+                <label for="password" class="block text-sm font-medium text-gray-300">Mot de passe</label>
+                <input type="password" id="password" name="password" required
+                       class="input-field mt-1 block w-full px-4 py-2 rounded-xl focus:outline-none">
+            </div>
+
+            <!-- Messages de Feedback Temporaire -->
+            <div id="feedbackMessage" class="h-6 text-center text-sm font-semibold feedback-message">
+                <!-- Les messages seront insérés ici -->
+            </div>
+
+            <!-- Bouton de Connexion (maintenu) -->
+            <button type="button" id="loginButton"
+                    class="w-full py-3 px-4 text-white font-bold rounded-xl shadow-xl hover:bg-blue-600 focus:outline-none active:bg-blue-700">
+                <span id="buttonText">Maintenir pour Valider l'Accès</span>
+            </button>
+        </form>
+
+        <!-- Affichage de la durée en temps réel -->
+        <div class="text-center text-sm text-gray-500 pt-2">
+            Durée de maintien mesurée : <span id="durationDisplay" class="font-bold text-gray-200">0 ms</span>
+        </div>
+    </div>
+
+    <!-- Écran de Succès (initiallement caché) -->
+    <div id="successScreen" class="hidden fixed inset-0 bg-gray-900 bg-opacity-95 backdrop-blur-sm flex justify-center items-center p-4 z-50">
+        <div class="bg-white p-10 rounded-2xl text-center max-w-sm w-full shadow-2xl">
+            <svg class="mx-auto h-16 w-16 text-blue-600 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <h2 class="text-2xl font-bold text-gray-900 mb-2">Accès Sécurisé Accordé</h2>
+            <p class="text-gray-600 mb-6">Le protocole de validation temporelle a été exécuté avec succès.</p>
+            <button onclick="window.location.reload()" class="py-2 px-6 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700">
+                Fermer la session
+            </button>
+        </div>
+    </div>
+
+
+    <script>
+        // Configuration
+        const TARGET_TIME = 1067; // Temps cible exact en millisecondes
+
+        // Éléments du DOM
+        const appCard = document.getElementById('appCard');
+        const successScreen = document.getElementById('successScreen');
+        const loginButton = document.getElementById('loginButton');
+        const usernameInput = document.getElementById('username');
+        const passwordInput = document.getElementById('password');
+        const feedbackMessage = document.getElementById('feedbackMessage');
+        const durationDisplay = document.getElementById('durationDisplay');
+        const buttonText = document.getElementById('buttonText');
+
+        // Variables d'état
+        let startTime = 0;
+        let isHolding = false;
+        let updateInterval = null;
+        let feedbackTimeout = null; 
+
+        /**
+         * @function displayMessage
+         * @description Affiche un message temporaire au-dessus du bouton.
+         * @param {string} message - Le texte du message à afficher.
+         * @param {string} colorClass - Classe Tailwind pour la couleur du texte.
+         */
+        function displayMessage(message, colorClass) {
+            // 1. Annule tout minuteur d'effacement en cours 
+            if (feedbackTimeout) {
+                clearTimeout(feedbackTimeout);
+                feedbackTimeout = null;
+            }
+
+            // 2. Met à jour le contenu et le style du message
+            feedbackMessage.classList.remove('show');
+            feedbackMessage.textContent = message;
+            feedbackMessage.className = `h-6 text-center text-sm font-semibold feedback-message ${colorClass}`;
+
+            // 3. Affiche le message
+            requestAnimationFrame(() => {
+                feedbackMessage.classList.add('show');
+            });
+
+            // 4. Définit le minuteur pour masquer le message après 3 secondes
+            feedbackTimeout = setTimeout(() => {
+                feedbackMessage.classList.remove('show');
+                
+                // Efface le texte après la fin de la transition CSS (0.5s)
+                setTimeout(() => {
+                    feedbackMessage.textContent = '';
+                    feedbackTimeout = null; 
+                }, 500); 
+
+            }, 3000); 
+        }
+
+        /**
+         * @function handlePressStart
+         * @description Gère l'événement de début de pression (mousedown ou touchstart).
+         */
+        function handlePressStart() {
+            // S'assurer que les champs ne sont pas vides
+            if (usernameInput.value.trim() === '' || passwordInput.value.trim() === '') {
+                displayMessage("ALERTE : Veuillez saisir les deux champs d'identification.", 'text-yellow-400');
+                return;
+            }
+
+            if (isHolding) return;
+
+            isHolding = true;
+            startTime = Date.now();
+            loginButton.classList.add('holding');
+            buttonText.textContent = 'MAINTIEN EN COURS...';
+
+            // Mise à jour de l'affichage de la durée en temps réel
+            updateInterval = setInterval(() => {
+                const currentDuration = Date.now() - startTime;
+                durationDisplay.textContent = `${currentDuration} ms`;
+            }, 10); // Mise à jour rapide (10ms) pour la précision
+        }
+
+        /**
+         * @function handlePressEnd
+         * @description Gère l'événement de fin de pression (mouseup ou touchend).
+         */
+        function handlePressEnd() {
+            if (!isHolding) return;
+
+            const endTime = Date.now();
+            const duration = endTime - startTime;
+            
+            // Réinitialisation de l'état
+            isHolding = false;
+            loginButton.classList.remove('holding');
+            buttonText.textContent = 'Maintenir pour Valider l\'Accès';
+            clearInterval(updateInterval);
+            durationDisplay.textContent = `${duration} ms`; // Afficher la durée finale
+            
+            // Re-vérification de la validité des champs
+            if (usernameInput.value.trim() === '' || passwordInput.value.trim() === '') {
+                displayMessage("ALERTE : Informations d'identification manquantes.", 'text-yellow-400');
+                return;
+            }
+
+            // 2. Vérification du temps de maintien (Tolérance = 0)
+            const isExact = (duration === TARGET_TIME);
+
+            if (isExact) {
+                // Succès
+                displayMessage(`VALIDATION DU TEMPS RÉUSSIE (${duration} ms).`, 'text-green-400');
+                
+                // Afficher l'écran de succès moderne
+                setTimeout(() => {
+                    appCard.classList.add('hidden');
+                    successScreen.classList.remove('hidden');
+                }, 1000);
+
+            } else {
+                // Échec (Trop court ou trop long)
+                let message = "";
+                if (duration < TARGET_TIME) {
+                    message = `TROP COURT. Écart : ${TARGET_TIME - duration} ms.`;
+                } else {
+                    message = `TROP LONG. Écart : ${duration - TARGET_TIME} ms.`;
+                }
+                displayMessage(`ÉCHEC DE LA VALIDATION : ${message} (Cible: 1067 ms)`, 'text-red-400');
+            }
+        }
+
+        // --- Écouteurs d'Événements ---
+
+        // Événements souris
+        loginButton.addEventListener('mousedown', handlePressStart);
+        window.addEventListener('mouseup', handlePressEnd); 
+
+        // Événements tactiles (pour mobile)
+        loginButton.addEventListener('touchstart', (e) => {
+            e.preventDefault(); 
+            handlePressStart();
+        }, { passive: false });
+
+        window.addEventListener('touchend', handlePressEnd); 
+        window.addEventListener('touchcancel', handlePressEnd); 
+        
+    </script>
+</body>
+</html>
+
